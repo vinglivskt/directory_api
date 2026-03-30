@@ -1,0 +1,55 @@
+services:
+  api:
+    build:
+      context: .
+    container_name: directory_api
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    develop:
+      watch:
+        - path: ./app
+          action: sync
+          target: /app/app
+          ignore:
+            - __pycache__/
+        - path: ./migrations
+          action: sync
+          target: /app/migrations
+          ignore:
+            - __pycache__/
+        - path: ./alembic.ini
+          action: sync
+          target: /app/alembic.ini
+        - path: ./pyproject.toml
+          action: rebuild
+        - path: ./uv.lock
+          action: rebuild
+        - path: ./Dockerfile
+          action: rebuild
+
+  db:
+    image: postgres:16-alpine
+    container_name: directory_db
+    environment:
+      POSTGRES_DB: directory_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d directory_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_data:
